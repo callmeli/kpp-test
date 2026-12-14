@@ -1,9 +1,9 @@
 /* 刷题：免费。分类 + 顺序 / 随机 / 没做过；答对自动下一题；答错收进错题集；每 100 题随机提醒一次打赏 */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { addWrong, api, bank, beep, countAnswer, delWrong, getProgress, load, mark, nonce, qById, save, loginUrl } from '../lib';
+import { addWrong, api, bank, beep, countAnswer, delWrong, getProgress, load, mark, nonce, qById, save } from '../lib';
 import { QuestionView } from '../Question';
-import { CoinIcon, CoinPill, Icon, Seg, Sheet, toast, useApp, useSpendError } from '../ui';
+import { CoinIcon, CoinPill, Icon, LoginLink, Seg, Sheet, toast, useApp, useSpendError } from '../ui';
 import { trackPractice } from '../utils/analytics';
 
 type Sec = 'all' | 'A' | 'B' | 'C';
@@ -157,7 +157,7 @@ function TipSheet({ n, onClose, loggedIn }: { n: number | null; onClose: () => v
             <button key={a} className="btn secondary" disabled={busy} onClick={() => tip(a)}><CoinIcon size={18} /> {a}</button>
           ))}
         </div>
-      ) : <a className="btn primary block" href={loginUrl()}>{t('login')} · {t('tip')}</a>}
+      ) : <LoginLink className="btn primary block">{t('login')} · {t('tip')}</LoginLink>}
       <button className="btn secondary block" onClick={onClose}>{t('tipLater')}</button>
     </Sheet>
   );

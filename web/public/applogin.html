@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>KPP 驾考刷题</title>
+<meta name="theme-color" content="#0f0e0c" />
+<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+<style>
+/* 颜色、圆角、按钮和主站一套（web/src/styles.css） */
+:root { --g-main: #0f0e0c; --ink: #f4efe6; --muted: #aaa398; --action: #e8c26a; --on-action: #1d1403; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--g-main); color: var(--ink); }
+body { font: 400 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { min-height: 100%; max-width: 400px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+main img { border-radius: 12px; }
+p { margin: 0; }
+.dim { color: var(--muted); font-size: 14px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--action); color: var(--on-action); font: 600 16px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+.btn:disabled { opacity: .5; }
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main id="box"></main>
+<noscript>KPP 驾考刷题需要打开 JavaScript 才能使用。This page needs JavaScript.</noscript>
+<script>
+/* KPP 驾考 App 的登录中转页。App 把它开在系统的登录窗口（系统浏览器）里，因为 LuckyLab 的登录态和通行密钥都在那边：
+ *   没登录 → 去 LuckyLab 登录，登录完回到这一页；
+ *   登录了 → 问一句「用这个账号登录 App？」，本人点了才用地址里的 c（App 那边随机数的摘要）换一次性的码，跳回 App：luckykpp://auth?code=…
+ * 一定要本人点一下：这个地址谁都能打开，自动发码的话，手机上别的 App 也能悄悄打开它、把登录拿走。
+ * 服务端见 worker/index.js 的「App 登录」，App 那头在 kpp_app/lib/main.dart 的 _login。跳回 App 用的前缀 luckykpp:// 两头要一致。 */
+(async function () {
+  var q = new URLSearchParams(location.search), c = q.get('c') || '', box = document.getElementById('box');
+  var l = (q.get('lang') || navigator.language || 'en').toLowerCase(), lang = l.indexOf('zh') === 0 ? 'zh' : l.indexOf('ms') === 0 ? 'ms' : 'en';
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  var D = {
+    needApp: { zh: '这个页面要从 KPP 驾考 App 里打开。', en: 'Open this page from the KPP app.', ms: 'Buka halaman ini dari aplikasi KPP.' },
+    checking: { zh: '正在登录…', en: 'Signing in…', ms: 'Sedang log masuk…' },
+    notYet: { zh: '还没有登录上。', en: "You're not signed in yet.", ms: 'Anda belum log masuk.' },
+    goLogin: { zh: '去登录', en: 'Sign in', ms: 'Log masuk' },
+    ask: { zh: '用「{name}」登录 KPP 驾考 App？', en: 'Sign in to the KPP app as “{name}”?', ms: 'Log masuk ke aplikasi KPP sebagai “{name}”?' },
+    go: { zh: '登录并回到 App', en: 'Sign in and return to the app', ms: 'Log masuk dan kembali ke aplikasi' },
+    warn: { zh: '如果不是你自己在 App 里点的登录，关掉这个页面就好。', en: "If you didn't start this from the app, just close this page.", ms: 'Jika bukan anda yang memulakannya dari aplikasi, tutup sahaja halaman ini.' },
+    back: { zh: '正在回到 App…', en: 'Returning to the app…', ms: 'Kembali ke aplikasi…' },
+    backBtn: { zh: '回到 App', en: 'Return to the app', ms: 'Kembali ke aplikasi' },
+    fail: { zh: '出了点问题，再试一次。', en: 'Something went wrong. Try again.', ms: 'Ada masalah. Cuba lagi.' },
+    retry: { zh: '再试一次', en: 'Try again', ms: 'Cuba lagi' },
+  };
+  var T = function (k, name) { return D[k][lang].replace('{name}', name || ''); };
+  function el(tag, cls, text, attrs) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; for (var k in attrs || {}) e.setAttribute(k, attrs[k]); return e; }
+  function say(text) {
+    box.textContent = '';
+    box.appendChild(el('img', '', '', { src: '/icon.svg', width: 56, height: 56, alt: '' }));
+    box.appendChild(el('p', '', text));
+    for (var i = 1; i < arguments.length; i++) box.appendChild(arguments[i]);
+  }
+  var retry = function () { var b = el('button', 'btn', T('retry'), { type: 'button' }); b.onclick = function () { location.reload(); }; return b; };
+
+  if (!/^[0-9a-f]{64}$/.test(c)) return say(T('needApp'));
+  say(T('checking'));
+  var me = null;
+  try {
+    var r = await fetch('/api/me', { credentials: 'include' });
+    if (!r.ok) throw new Error('me ' + r.status);
+    me = (await r.json()).user;
+  } catch (e) { return say(T('fail'), retry()); }
+  if (!me) {
+    var here = location.origin + location.pathname + '?c=' + c + '&lang=' + lang + '&back=1';
+    var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 本机开发走假登录，和 web/src/lib.ts 的 loginUrl 一样
+    var login = (local ? '/__devlogin?next=' : 'https://luckylab.cc/login?next=') + encodeURIComponent(here);
+    if (q.get('back')) return say(T('notYet'), el('a', 'btn', T('goLogin'), { href: login }));
+    return location.replace(login);
+  }
+  var go = el('button', 'btn', T('go'), { type: 'button' });
+  go.onclick = async function () {
+    go.disabled = true;
+    try {
+      var r = await fetch('/api/app/code', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ c: c }) });
+      var j = await r.json();
+      if (!r.ok || !j.code) throw new Error('code ' + r.status);
+      var url = 'luckykpp://auth?code=' + j.code;
+      say(T('back'), el('a', 'btn', T('backBtn'), { href: url }));   // 有的浏览器不让网页自己跳去 App，留一个按钮
+      location.href = url;
+    } catch (e) { say(T('fail'), retry()); }
+  };
+  say(T('ask', me.name), go, el('p', 'dim', T('warn')));
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 /* KPP 驾考刷题（kpp.luckylab.cc）：静态前端（web/dist）+ 接口（/api/*）
  * - 题库在 D1（表 q），首次请求 / 题库版本升级时由 worker/bank.json 导入；管理员采纳纠错后直接改库，不用重新部署。
- * - 账号用 LuckyLab（luckylab.cc 的 Cookie lk_s，经 env.PAY 的 RPC session() 读取），本应用不建自己的账号表、不发令牌。
+ * - 账号用 LuckyLab（luckylab.cc 的 Cookie lk_s，经 env.PAY 的 RPC session() 读取），本应用不建自己的账号表；只有 iOS App 里另发令牌（见下面「App 登录」）。
  * - 幸运币：全在 LuckyLab 平台（env.PAY.coinSpend / coinCredit / coinWallet）。刷题免费；模拟考试、错题集、驾校行情、打赏扣币。
  */
 import SEED from './bank.json';
@@ -52,6 +52,10 @@ async function schema(db) {
   // 学员补充：对某所驾校的文字补充（教练、排期、隐形收费……），解锁这所驾校的人能看
   await db.prepare('CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, uid TEXT NOT NULL, name TEXT, text TEXT NOT NULL, ts INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS comments_sid ON comments (sid, ts)').run();
+  // App 登录：一次性的码（2 分钟内有效）和发给 App 的令牌（只存哈希）。见「App 登录」
+  await db.prepare('CREATE TABLE IF NOT EXISTS app_codes (code TEXT PRIMARY KEY, uid TEXT NOT NULL, c TEXT NOT NULL, exp INTEGER NOT NULL)').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS app_tokens (h TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT, ts INTEGER NOT NULL)').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS app_tokens_uid ON app_tokens (uid)').run();
   schemaOk = true;
 }
 const kvGet = async (db, k) => ((await db.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first()) || {}).v;
@@ -105,13 +109,39 @@ function devPay(env) {
     async coinCredit({ uid, amount, ref }) { if (await kvGet(db, 'devref:' + ref)) return { ok: true, dup: true }; await kvSet(db, key(uid), (await bal(uid)) + amount); await kvSet(db, 'devref:' + ref, 1); return { ok: true }; },
     async coinUndo({ uid, ref }) { return { ok: true }; },
     async link() { return true; },
+    async user(uid) { return { id: uid, name: String(uid).replace(/^dev_/, '') }; },
   };
 }
 const pay = (env) => (env.DEV_LK === '1' ? devPay(env) : env.PAY || null);   // DEV_LK 只给本地测试用，线上不要配
 async function who(env, req) {
   const p = pay(env);
   if (!p) return null;
-  try { return await p.session(req.headers.get('cookie') || ''); } catch (e) { console.error('lk session', e); return null; }
+  const cookie = req.headers.get('cookie') || '';
+  try { const u = await p.session(cookie); if (u) return u; } catch (e) { console.error('lk session', e); }
+  return appUser(env, cookie);
+}
+
+/* ---------- App 登录（KPP 驾考 iOS App，仓库里的 kpp_app/） ----------
+ * App 里显示的就是这个网页，可它拿不到 LuckyLab 的登录态（Cookie lk_s 和通行密钥都在系统浏览器那边），所以登录放到系统的登录窗口里做，
+ * 做完给 App 单独发一个令牌：
+ *   App 里的网页生成一个随机数 v，把它的 SHA-256（十六进制，记作 c）交给系统登录窗口里的 /applogin（web/public/applogin.html）；
+ *   那一页登录好以后，要本人点一下「登录并回到 App」才 POST /api/app/code { c } 拿一次性的码（2 分钟内有效），跳回 luckykpp://auth?code=…；
+ *   App 里的网页拿着码和 v 来 POST /api/app/token 换令牌。码只能用一次；别的 App 就算截到跳转里的码，没有 v 也换不出来。
+ * 令牌放在只发给本站、脚本读不到的 Cookie kpp_at 里（接口照常带 Cookie，前端不用管它），库里只存哈希（表 app_tokens），一年后过期。
+ * 昵称以平台为准（env.PAY.user），平台查不到这个账号就当没登录。
+ */
+const APP_COOKIE = 'kpp_at', APP_TTL = 365 * 864e5;
+async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+const appToken = (cookie) => (/(?:^|;\s*)kpp_at=([a-z0-9]{40})(?:;|$)/.exec(cookie || '') || [])[1] || '';
+const appCookie = (url, token) => `${APP_COOKIE}=${token}; Path=/; Max-Age=${token ? Math.round(APP_TTL / 1000) : 0}; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}`;
+async function appUser(env, cookie) {
+  const tok = appToken(cookie);
+  if (!tok) return null;
+  const r = await env.DB.prepare('SELECT uid, name, ts FROM app_tokens WHERE h = ?').bind(await sha(tok)).first();
+  if (!r || r.ts < Date.now() - APP_TTL) return null;
+  let name = r.name || '';
+  try { const u = await pay(env).user(r.uid); if (!u) return null; name = u.name || name; } catch (e) { console.error('lk user', e); }   // 账号中心暂时连不上：用发令牌时记下的昵称
+  return { id: r.uid, name, app: true };
 }
 async function balance(env, uid) { try { return (await pay(env).coinWallet(uid)).lc; } catch (e) { console.error('coinWallet', e); return null; } }
 async function spend(env, uid, amount, item, ref) {
@@ -159,7 +189,36 @@ async function api(env, req, url, ctx) {
     return new Response(b.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cc, etag } });
   }
 
+  /* App 登录的后一半：拿码和随机数换令牌（这时候还没登录）。见上面「App 登录」 */
+  if (path === '/app/token' && m === 'POST') {
+    const code = String(body.code || '').replace(/[^a-z0-9]/g, '').slice(0, 40);
+    const r = await db.prepare('SELECT uid, c, exp FROM app_codes WHERE code = ?').bind(code).first();
+    await db.prepare('DELETE FROM app_codes WHERE code = ? OR exp < ?').bind(code, Date.now()).run();   // 不管对不对，这个码都作废
+    if (!r || r.exp < Date.now()) return bad('expired');
+    if (typeof body.v !== 'string' || body.v.length < 32 || body.v.length > 128 || (await sha(body.v)) !== r.c) return bad('expired');
+    let name = '';
+    try { name = ((await pay(env).user(r.uid)) || {}).name || ''; } catch (e) { console.error('lk user', e); }
+    const token = rid(40);
+    await db.prepare('INSERT INTO app_tokens (h, uid, name, ts) VALUES (?, ?, ?, ?)').bind(await sha(token), r.uid, name, Date.now()).run();
+    return json({ ok: true }, 200, { 'set-cookie': appCookie(url, token) });
+  }
+  /* App 里退出：只作废这台设备上 App 的令牌（LuckyLab 那边的登录不动） */
+  if (path === '/app/logout' && m === 'POST') {
+    const tok = appToken(req.headers.get('cookie'));
+    if (tok) await db.prepare('DELETE FROM app_tokens WHERE h = ?').bind(await sha(tok)).run();
+    return json({ ok: true }, 200, { 'set-cookie': appCookie(url, '') });
+  }
+
   const me = await who(env, req);
+
+  /* App 登录的前一半：系统登录窗口里已经登录 LuckyLab 的人，给 App 开一个一次性的码（App 的令牌不能再拿来开码） */
+  if (path === '/app/code' && m === 'POST') {
+    if (!me || me.app) return bad('login_required', 401);
+    if (!/^[0-9a-f]{64}$/.test(body.c || '')) return bad('bad_request');
+    const code = rid(24);
+    await db.prepare('INSERT INTO app_codes (code, uid, c, exp) VALUES (?, ?, ?, ?)').bind(code, me.id, body.c, Date.now() + 120e3).run();
+    return json({ ok: true, code });
+  }
 
   if (path === '/me') {
     const b = await bank(db);

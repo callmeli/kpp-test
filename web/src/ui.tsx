@@ -2,7 +2,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from './i18n';
-import { ApiError, loginUrl, Me, Settings, walletUrl } from './lib';
+import { ApiError, appLogin, inApp, loginUrl, Me, Settings, walletUrl } from './lib';
 
 export type Ctx = {
   me: Me | null; refresh: () => Promise<void>; setCoins: (n: number | null | undefined) => void;
@@ -66,7 +66,7 @@ export function Confirmer() {
 export const CoinIcon = ({ size = 16 }: { size?: number }) => <img className="coin-ic" src="/coin.webp" width={size} height={size} alt="" />;
 export function CoinPill() {
   const { me } = useApp();
-  if (!me?.user) return <a className="pill" href={loginUrl()}>{t('login')}</a>;
+  if (!me?.user) return <LoginLink className="pill">{t('login')}</LoginLink>;
   return <a className="pill coin" href={walletUrl()} title={t('topUp')}><CoinIcon />{me.coins ?? '—'}</a>;
 }
 
@@ -75,11 +75,24 @@ export function useSpendError() {
   const { setCoins } = useApp();
   return async (e: unknown) => {
     if (e instanceof ApiError) {
-      if (e.status === 401) { if (await confirmBox(t('loginNeed'), t('login'))) location.href = loginUrl(); return; }
+      if (e.status === 401) { if (await confirmBox(t('loginNeed'), t('login'))) goLogin(); return; }
       if (e.status === 402) { setCoins(e.data?.lc); if (await confirmBox(t('notEnough', { n: e.data?.need ?? '' }), t('topUp'))) location.href = walletUrl(); return; }
     }
     toast(t('err'));
   };
+}
+
+/** 去登录。浏览器里是去 LuckyLab 的登录页，登录完回到这一页；App 里交给 App 打开系统的登录窗口，登录上了重新加载（和浏览器里登录回来一样从头来一遍） */
+let loggingIn = false;
+export async function goLogin() {
+  if (!inApp) { location.href = loginUrl(); return; }
+  if (loggingIn) return;
+  loggingIn = true;
+  try { if (await appLogin()) location.reload(); } catch { toast(t('err')); } finally { loggingIn = false; }
+}
+/** 登录入口（样式由 className 定）。浏览器里就是普通的链接，App 里点了走 goLogin */
+export function LoginLink({ className, children }: { className?: string; children: ReactNode }) {
+  return <a className={className} href={loginUrl()} onClick={inApp ? (e) => { e.preventDefault(); goLogin(); } : undefined}>{children}</a>;
 }
 
 /** 未登录时的引导卡片 */
@@ -87,7 +100,7 @@ export function LoginCard() {
   return (
     <div className="card login-card">
       <p>{t('loginHint')}</p>
-      <a className="btn primary block" href={loginUrl()}>{t('login')}</a>
+      <LoginLink className="btn primary block">{t('login')}</LoginLink>
     </div>
   );
 }

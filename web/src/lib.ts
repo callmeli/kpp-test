@@ -118,6 +118,25 @@ export const loginUrl = () => (isLocal() ? '/__devlogin?next=' + encodeURICompon
 export const walletUrl = () => 'https://luckylab.cc/wallet?next=' + encodeURIComponent(canonHref());
 export const accountUrl = () => 'https://luckylab.cc/account?next=' + encodeURIComponent(canonHref());
 export const nonce = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+
+/* ---------- 在 iOS App 里（仓库里的 kpp_app/） ----------
+ * App 里显示的就是这个网页，浏览器标识里带 KppApp/<版本>。网页做不到的事叫 App 做（flutter_inappwebview 的 callHandler，App 那头在 kpp_app/lib/main.dart 登记）。
+ * 登录：LuckyLab 的登录态在系统浏览器那边，App 里的网页拿不到，所以让 App 打开系统的登录窗口，登录完带回一次性的码，再来换令牌
+ * （令牌在 Cookie 里，之后的接口照常调。全过程见 worker/index.js 的「App 登录」）。 */
+export const inApp = /\bKppApp\//.test(navigator.userAgent);
+const bridge = () => new Promise<any>((res, rej) => { let n = 0; (function wait() { const b = (window as any).flutter_inappwebview; if (b && b.callHandler) res(b); else if (++n > 100) rej(new Error('no_app')); else setTimeout(wait, 50); })(); });
+const hex = (a: Uint8Array) => [...a].map((x) => x.toString(16).padStart(2, '0')).join('');
+/** App 里登录。登录上了返回 true；自己关掉了登录窗口返回 false；出错抛异常 */
+export async function appLogin(): Promise<boolean> {
+  const v = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const c = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
+  const code = await (await bridge()).callHandler('kpp_login', { c, lang: getLang() });
+  if (!code) return false;
+  await api('/app/token', { code, v });
+  return true;
+}
+/** App 里退出：只退这台设备上的 App（LuckyLab 那边的登录不动） */
+export const appLogout = () => api('/app/logout', {});
 export const lang = getLang;
 
 /* ---------- 音效（Web Audio 合成，不用素材） ---------- */

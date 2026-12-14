@@ -1,7 +1,7 @@
 /* 我的：账号与幸运币、进度、错题集（记录免费，查看 / 重练要解锁）、设置、纠错审核（管理员）、更多 LuckyLab 应用 */
 import { useEffect, useState } from 'react';
 import { LANGS, t } from '../i18n';
-import { accountUrl, api, clearWrong, delWrong, getProgress, getWrong, qById, syncWrong, txOr, walletUrl, WrongItem } from '../lib';
+import { accountUrl, api, appLogout, clearWrong, delWrong, getProgress, getWrong, inApp, qById, syncWrong, txOr, walletUrl, WrongItem } from '../lib';
 import { CoinIcon, confirmBox, Icon, LoginCard, Seg, Sheet, toast, useApp, useSpendError } from '../ui';
 
 export function Me({ active }: { active: boolean }) {
@@ -14,6 +14,8 @@ export function Me({ active }: { active: boolean }) {
 
   const logout = async () => {
     if (!(await confirmBox(t('logout') + '?', t('logout'), true))) return;
+    // App 里：只退这台设备上的 App，退完重新加载
+    if (inApp) { try { await appLogout(); location.reload(); } catch { toast(t('err')); } return; }
     // 退出在 LuckyLab 账号页做（所有应用一起退出）
     location.href = accountUrl();
   };
