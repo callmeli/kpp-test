@@ -1,0 +1,32 @@
+name: kpp
+description: "KPP 驾考刷题"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+
+  # 显示 kpp.luckylab.cc 的网页，并让网页能调到 App
+  flutter_inappwebview: ^6.1.5
+  # 在系统的登录窗口里登录 LuckyLab，登录完跳回 App
+  flutter_web_auth_2: ^6.1.0
+  # 别的网站的链接交给系统浏览器
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

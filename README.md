@@ -17,6 +17,9 @@
 - **三种语言**：界面 中文 / English / Bahasa Melayu；题目语言 English / Bahasa Melayu（JPJ 考试用这两种），对照翻译 中 / 英 / 马 / 不显示。
 - **打赏**：去掉支付宝收款码，改成幸运币打赏：每刷 100 题，在第 30–95 题之间随机弹一次（10 / 30 / 66 币，可直接「下次再说」）。
 
+## iOS App（`kpp_app/`）
+Flutter 写的壳，App 里显示的就是这个网页，所以改题库、功能和界面不用重新发 App。网页在 App 里做不到的事由 App 补上：登录（LuckyLab 的登录态在系统浏览器里，App 打开系统的登录窗口，登录完带一次性的码回来换令牌）、让开刘海和底部横条、把别的网站的链接交给系统浏览器。网页靠浏览器标识里的 `KppApp/<版本>` 知道自己在 App 里（`web/src/lib.ts` 的 `inApp`）；登录中转页是 `web/public/applogin.html`，接口在 `worker/index.js` 的「App 登录」。怎么跑、怎么打包见 `kpp_app/README.md`。
+
 ## 视觉
 暖黑 + 金色，和 LuckyLab 总站 / 德州局一家；系统规则按开源 [taste-skill](https://github.com/Leonxlnx/taste-skill)（MIT）整理，写在 `web/src/styles.css` 顶部：一套间距（4–48）和一族圆角（8 / 12 / 20）、界面中性色为主只有一个强调色、每屏一个实心主按钮 + 一种描边次按钮、不用渐变 / 阴影 / 毛玻璃、卡片里不套盒子、正文 ≥ 16px、悬停上移按下下沉。字体 Sora + Figtree（`web/public/fonts/`，SIL OFL）。
 
@@ -81,6 +84,7 @@ cd web && npm run dev                  # 前端热更新（/api 代理到 8787�
 | `POST /api/exam/start {nonce}` · `/api/exam/finish` · `GET /api/exams` | 模拟考试 |
 | `GET /api/schools?state=&q=` · `GET /api/schools/:id` · `POST /api/schools` · `POST /api/prices` | 驾校行情 |
 | `POST /api/tip {amount}` | 打赏 |
+| `POST /api/app/code {c}` · `POST /api/app/token {code, v}` · `POST /api/app/logout` | iOS App 登录：系统登录窗口里发一次性的码 → App 里的网页换令牌（Cookie `kpp_at`）；退出 |
 | `/api/admin/reports` · `/api/admin/resolve` · `/api/admin/hide` | 管理员 |
 
 ---

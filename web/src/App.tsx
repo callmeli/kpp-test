@@ -39,6 +39,8 @@ export default function App() {
   useEffect(() => { history.replaceState(null, '', '#' + tab); trackPageView('/' + tab, tab); }, [tab]);
   // 从充值 / 登录页回来时刷新余额
   useEffect(() => { const v = () => document.visibilityState === 'visible' && refresh(); document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v); }, [refresh]);
+  // 在 App 里：充值、账号页是交给系统浏览器开的，回到 App 时 App 会发 kpp-resume（kpp_app/lib/main.dart）
+  useEffect(() => { const r = () => { refresh(); }; window.addEventListener('kpp-resume', r); return () => window.removeEventListener('kpp-resume', r); }, [refresh]);
 
   const ctx = {
     me, refresh, set, setSet, practiceIds, setPracticeIds,
