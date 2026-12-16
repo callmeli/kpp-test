@@ -70,3 +70,6 @@ Thumbs.db
 .env.*.local
 
 .wrangler/
+
+# KPP 驾考 App 的图标、启动图要进仓库
+!kpp_app/**/*.png

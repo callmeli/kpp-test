@@ -1,11 +1,13 @@
 /* KPP 驾考刷题（kpp.luckylab.cc）：静态前端（web/dist）+ 接口（/api/*）
  * - 题库在 D1（表 q），首次请求 / 题库版本升级时由 worker/bank.json 导入；管理员采纳纠错后直接改库，不用重新部署。
  * - 账号用 LuckyLab（luckylab.cc 的 Cookie lk_s，经 env.PAY 的 RPC session() 读取），本应用不建自己的账号表、不发令牌。
+ *   KPP 驾考 App（kpp_app/）里登录不跳去 luckylab.cc：/api/app/* 请账号中心认人、开登录态，把 Cookie 种给 App 里的网页（见 app.js）。
  * - 幸运币：全在 LuckyLab 平台（env.PAY.coinSpend / coinCredit / coinWallet）。刷题免费；模拟考试、错题集、驾校行情、打赏扣币。
  */
 import SEED from './bank.json';
 import { ltRun, lt, ltProxy } from './lt.js';
 import { robots, sitemap, homePage } from './seo.js';
+import { appApi } from './app.js';
 
 const APP = 'kpp';
 const CANON_HOST = 'kpp.luckylab.cc';
@@ -160,6 +162,8 @@ async function api(env, req, url, ctx) {
   }
 
   const me = await who(env, req);
+  // KPP 驾考 App 里的登录、账号、充值（见 app.js）
+  if (path.startsWith('/app/') && m === 'POST') return appApi(env, req, url, pay(env), me, body);
 
   if (path === '/me') {
     const b = await bank(db);

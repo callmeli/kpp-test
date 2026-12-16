@@ -403,3 +403,22 @@ body.focus .tabbar { display: none; }
 }
 @media (min-width: 1280px) { :root { --side: 256px; --gut: 56px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* App 里的登录页、账号、充值（AppSheets.tsx）。徽标和余额框在 App 里是按钮（弹内购），长得和原来的链接一样 */
+button.pill, button.coin-box { background: transparent; cursor: pointer; font-family: var(--f-d); }
+.auth { display: flex; flex-direction: column; gap: var(--s-3); }
+.auth .input { font-size: 16px; color: var(--ink); }
+.auth-code { display: flex; gap: var(--s-2); } .auth-code .input { flex: 1; min-width: 0; } .auth-code .btn { height: var(--btn-h); flex: none; }
+.auth-links { display: flex; justify-content: space-between; }
+.auth-or { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-5) 0 var(--s-3); color: var(--muted); font-size: 13px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.auth-quick { display: grid; gap: var(--s-3); } .auth-quick.two { grid-template-columns: 1fr 1fr; } .auth-quick .btn { width: 100%; }
+.btn.apple { background: #fff; border-color: #fff; color: #000; }   /* 通过 Apple 登录：Apple 要求的白底黑字 */
+.acct { margin-bottom: var(--s-4); }
+.acct-row { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--line); }
+.acct-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .acct-row small { display: block; color: var(--muted); font-size: 13px; }
+.acct-row .btn { flex: none; }
+.acct-del { margin-top: var(--s-4); }
+.packs { display: flex; flex-direction: column; gap: var(--s-3); }
+.packs .btn { justify-content: space-between; margin-top: 0; }
+.packs .btn span { display: inline-flex; align-items: center; gap: var(--s-2); }

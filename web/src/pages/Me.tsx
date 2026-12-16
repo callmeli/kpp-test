@@ -1,7 +1,8 @@
 /* 我的：账号与幸运币、进度、错题集（记录免费，查看 / 重练要解锁）、设置、纠错审核（管理员）、更多 LuckyLab 应用 */
 import { useEffect, useState } from 'react';
 import { LANGS, t } from '../i18n';
-import { accountUrl, api, clearWrong, delWrong, getProgress, getWrong, qById, syncWrong, txOr, walletUrl, WrongItem } from '../lib';
+import { accountUrl, api, clearWrong, delWrong, getProgress, getWrong, qById, syncWrong, txOr, WrongItem } from '../lib';
+import { goAccount, goTopup, IN_APP } from '../native';
 import { CoinIcon, confirmBox, Icon, LoginCard, Seg, Sheet, toast, useApp, useSpendError } from '../ui';
 
 export function Me({ active }: { active: boolean }) {
@@ -13,8 +14,9 @@ export function Me({ active }: { active: boolean }) {
   useEffect(() => { if (active) setWn(me?.user && me.unlocks?.includes('wrong') ? getWrong().length : Math.max(getWrong().length, me?.wrongN || 0)); }, [active, me]);
 
   const logout = async () => {
+    if (IN_APP) return goAccount();   // App 里退出、注销在账号弹层里（只退这台手机）
     if (!(await confirmBox(t('logout') + '?', t('logout'), true))) return;
-    // 退出在 LuckyLab 账号页做（所有应用一起退出）
+    // 网页上退出在 LuckyLab 账号页做（所有应用一起退出）
     location.href = accountUrl();
   };
 
@@ -25,8 +27,8 @@ export function Me({ active }: { active: boolean }) {
       {me?.user ? (
         <div className="card me-card">
           <div className="avatar">{(me.user.name.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase()}</div>
-          <div className="me-info"><b>{me.user.name}</b><a className="muted small" href={accountUrl()}>{t('account')} →</a></div>
-          <a className="coin-box" href={walletUrl()}><CoinIcon size={22} /><b>{me.coins ?? '—'}</b><small>{t('topUp')}</small></a>
+          <div className="me-info"><b>{me.user.name}</b>{IN_APP ? <button className="link muted small" onClick={goAccount}>{t('accountApp')} →</button> : <a className="muted small" href={accountUrl()}>{t('account')} →</a>}</div>
+          <button className="coin-box" onClick={goTopup}><CoinIcon size={22} /><b>{me.coins ?? '—'}</b><small>{t('topUp')}</small></button>
         </div>
       ) : <LoginCard />}
 

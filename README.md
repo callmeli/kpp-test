@@ -2,6 +2,9 @@
 
 马来西亚 KPP01 驾照理论考试题库，LuckyLab 旗下应用：账号、幸运币和其他 *.luckylab.cc 应用共用。
 
+## App（2026-12，`kpp_app/`）
+iOS / 安卓的壳（Flutter），里面显示的就是这个网页，做法照天意 App。**登录、账号、充值都不出 App**：登录页（邮箱 + 密码、通过 Apple / Google 登录）、「我的 → 账号与登录」（邮箱、密码、Apple、退出、注销）、充值（Apple 内购，四档 `cc.luckylab.kpp.coin100 / 500 / 1000 / 3000`）都在 `web/src/AppSheets.tsx`，只在 App 里出现（`web/src/native.ts` 的 `IN_APP`）；网页版照旧去 luckylab.cc。后端 `worker/app.js` 的 `/api/app/*`：请账号中心认人、开 LuckyLab 登录态，把 Cookie 种给 App 里的网页。说明见 `kpp_app/README.md`。
+
 ## 2026-11 改版要点
 - **部署**：从 GitHub Pages 搬到 Cloudflare Workers（`wrangler.jsonc`）。前端 `web/`（React + Vite，去掉了 antd-mobile / i18next，产物 65 KB gzip），接口 `worker/index.js`，数据 D1 `kpp`。
 - **题库上服务端**：`/api/bank` 下发，前端按版本号缓存在本机（离线也能刷）。表 `q` 一题一行，首次请求 / 题库版本升级时从 `worker/bank.json` 导入；后台改过的题（`src = 'admin'`）导入新版时不会被覆盖。

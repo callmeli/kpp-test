@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 启动时和网页还没出来时的底色，和网页的底色一样（kpp-test 仓库 web/src/styles.css 的 --g-main） -->
+    <color name="ink">#0F0E0C</color>
+    <!-- 图标的底色，flutter_launcher_icons 生成图标时用 -->
+    <color name="ic_launcher_background">#0f0e0c</color>
+</resources>

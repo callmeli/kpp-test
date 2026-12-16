@@ -1,7 +1,8 @@
 /* 模拟考试：默认按 2025-08 起的合并卷（KPP Gabungan）70 题 / 75 分钟 / 56 题及格，也可以选旧制 50 题 / 45 分钟 / 42 题；每场扣幸运币，开考时扣（同一 nonce 不重扣） */
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { addWrong, api, bank, load, loginUrl, nonce, Q, qById, save } from '../lib';
+import { addWrong, api, bank, load, nonce, Q, qById, save } from '../lib';
+import { goLogin } from '../native';
 import { QuestionView } from '../Question';
 import { CoinIcon, CoinPill, confirmBox, Icon, Seg, Sheet, toast, useApp, useSpendError } from '../ui';
 import { trackExam } from '../utils/analytics';
@@ -184,7 +185,7 @@ export function Exam({ active }: { active: boolean }) {
         </div>
         {me?.user ? (
           <button className="btn primary block" disabled={busy || bank().length < N} onClick={start}>{t('examGo')} · <CoinIcon size={18} /> {price}</button>
-        ) : <a className="btn primary block" href={loginUrl()}>{t('login')}</a>}
+        ) : <button className="btn primary block" onClick={goLogin}>{t('login')}</button>}
         <p className="muted small">{me?.user ? t('examNoTrans') : t('loginHint')}</p>
       </div>
       {hist.length > 0 && (

@@ -6,6 +6,8 @@ import { Me } from './pages/Me';
 import { Practice } from './pages/Practice';
 import { Schools } from './pages/Schools';
 import { AppCtx, CoinPill, Confirmer, Tab, Toaster } from './ui';
+import { AppSheets, useIapSweep } from './AppSheets';
+import { IN_APP } from './native';
 import { ltIdentify, trackPageView } from './utils/analytics';
 
 const TABS: { k: Tab; icon: JSX.Element }[] = [
@@ -70,9 +72,13 @@ export default function App() {
             {x.icon}<span>{t(NAMES[x.k])}</span>
           </button>
         ))}
-        <div className="side-foot"><CoinPill /><a href="https://luckylab.cc/?from=kpp" className="muted small">LuckyLab</a></div>
+        <div className="side-foot"><CoinPill />{!IN_APP && <a href="https://luckylab.cc/?from=kpp" className="muted small">LuckyLab</a>}</div>
       </nav>
+      {IN_APP && <AppSheets />}{IN_APP && <IapSweep />}
       <Toaster /><Confirmer />
     </AppCtx.Provider>
   );
 }
+
+/** App 里把付了钱没走完的内购走完（要在 AppCtx 里面才拿得到登录状态） */
+function IapSweep() { useIapSweep(); return null; }

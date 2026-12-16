@@ -2,7 +2,8 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from './i18n';
-import { ApiError, loginUrl, Me, Settings, walletUrl } from './lib';
+import { ApiError, Me, Settings } from './lib';
+import { goLogin, goTopup, IN_APP } from './native';
 
 export type Ctx = {
   me: Me | null; refresh: () => Promise<void>; setCoins: (n: number | null | undefined) => void;
@@ -66,17 +67,17 @@ export function Confirmer() {
 export const CoinIcon = ({ size = 16 }: { size?: number }) => <img className="coin-ic" src="/coin.webp" width={size} height={size} alt="" />;
 export function CoinPill() {
   const { me } = useApp();
-  if (!me?.user) return <a className="pill" href={loginUrl()}>{t('login')}</a>;
-  return <a className="pill coin" href={walletUrl()} title={t('topUp')}><CoinIcon />{me.coins ?? '—'}</a>;
+  if (!me?.user) return <button className="pill" onClick={goLogin}>{t('login')}</button>;
+  return <button className="pill coin" onClick={goTopup} title={t('topUp')}><CoinIcon />{me.coins ?? '—'}</button>;
 }
 
-/** 付费动作的统一错误处理：没登录 → 去登录；币不够 → 去充值 */
+/** 付费动作的统一错误处理：没登录 → 去登录；币不够 → 去充值（App 里都不出 App，见 native.ts） */
 export function useSpendError() {
   const { setCoins } = useApp();
   return async (e: unknown) => {
     if (e instanceof ApiError) {
-      if (e.status === 401) { if (await confirmBox(t('loginNeed'), t('login'))) location.href = loginUrl(); return; }
-      if (e.status === 402) { setCoins(e.data?.lc); if (await confirmBox(t('notEnough', { n: e.data?.need ?? '' }), t('topUp'))) location.href = walletUrl(); return; }
+      if (e.status === 401) { if (await confirmBox(t('loginNeed'), t('login'))) goLogin(); return; }
+      if (e.status === 402) { setCoins(e.data?.lc); if (await confirmBox(t('notEnough', { n: e.data?.need ?? '' }), t('topUp'))) goTopup(); return; }
     }
     toast(t('err'));
   };
@@ -86,8 +87,8 @@ export function useSpendError() {
 export function LoginCard() {
   return (
     <div className="card login-card">
-      <p>{t('loginHint')}</p>
-      <a className="btn primary block" href={loginUrl()}>{t('login')}</a>
+      <p>{t(IN_APP ? 'loginHintApp' : 'loginHint')}</p>
+      <button className="btn primary block" onClick={goLogin}>{t('login')}</button>
     </div>
   );
 }
